@@ -248,6 +248,161 @@ class OwnerRestControllerV1Tests {
             .andExpect(status().isBadRequest());
     }
 
+    private static final String EMAIL_MESSAGE = "Email must be a valid email address";
+
+    private String ownerJson(String emailJsonFragment) {
+        return "{\"firstName\":\"George\",\"lastName\":\"Franklin\",\"address\":\"110 W. Liberty St.\","
+            + "\"city\":\"Madison\",\"telephone\":\"6085551023\"" + emailJsonFragment + "}";
+    }
+
+    private String emailField(String value) {
+        return value == null ? ",\"email\":null" : ",\"email\":\"" + value + "\"";
+    }
+
+    private void performPost(String json, org.springframework.test.web.servlet.ResultMatcher status) throws Exception {
+        this.mockMvc.perform(post("/api/owners")
+                .content(json).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status);
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testCreateOwnerWithValidEmail() throws Exception {
+        this.mockMvc.perform(post("/api/owners")
+                .content(ownerJson(emailField("john@example.com"))).accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.email").value("john@example.com"));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testCreateOwnerWithNullEmail() throws Exception {
+        this.mockMvc.perform(post("/api/owners")
+                .content(ownerJson(emailField(null))).accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testCreateOwnerWithOmittedEmail() throws Exception {
+        this.mockMvc.perform(post("/api/owners")
+                .content(ownerJson("")).accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testCreateOwnerWithInvalidEmail() throws Exception {
+        this.mockMvc.perform(post("/api/owners")
+                .content(ownerJson(emailField("not-an-email"))).accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString(EMAIL_MESSAGE)));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testCreateOwnerWithEmptyEmail() throws Exception {
+        performPost(ownerJson(emailField("")), status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testCreateOwnerWithTooLongEmail() throws Exception {
+        String longEmail = "a".repeat(250) + "@b.com"; // 256 chars
+        performPost(ownerJson(emailField(longEmail)), status().isBadRequest());
+        performPost(ownerJson(emailField("a".repeat(255))), status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testUpdateOwnerWithValidEmailThenGet() throws Exception {
+        given(this.clinicService.findOwnerById(1)).willReturn(ownerMapper.toOwner(owners.get(0)));
+        this.mockMvc.perform(put("/api/owners/1")
+                .content(ownerJson(emailField("john@example.com"))).accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isNoContent());
+
+        this.mockMvc.perform(get("/api/owners/1").accept(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.email").value("john@example.com"));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testCreateOwnerWith254CharEmail() throws Exception {
+        String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "b".repeat(63) + "." + "b".repeat(61);
+        org.assertj.core.api.Assertions.assertThat(email).hasSize(254);
+        this.mockMvc.perform(post("/api/owners")
+                .content(ownerJson(emailField(email))).accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.email").value(email));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testUpdateOwnerWithEmptyOrTooLongEmail() throws Exception {
+        given(this.clinicService.findOwnerById(1)).willReturn(ownerMapper.toOwner(owners.get(0)));
+        for (String bad : new String[] {"", "a".repeat(250) + "@b.com", "a".repeat(255)}) {
+            this.mockMvc.perform(put("/api/owners/1")
+                    .content(ownerJson(emailField(bad))).accept(MediaType.APPLICATION_JSON_VALUE)
+                    .contentType(MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testUpdateOwnerWithInvalidEmail() throws Exception {
+        given(this.clinicService.findOwnerById(1)).willReturn(ownerMapper.toOwner(owners.get(0)));
+        this.mockMvc.perform(put("/api/owners/1")
+                .content(ownerJson(emailField("not-an-email"))).accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testUpdateOwnerWithoutEmailClearsEmail() throws Exception {
+        OwnerDto withEmail = owners.get(0);
+        withEmail.setEmail("old@example.com");
+        given(this.clinicService.findOwnerById(1)).willReturn(ownerMapper.toOwner(withEmail));
+        this.mockMvc.perform(put("/api/owners/1")
+                .content(ownerJson("")).accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isNoContent());
+
+        this.mockMvc.perform(get("/api/owners/1").accept(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testGetOwnerAndListReturnEmail() throws Exception {
+        owners.get(0).setEmail("george@example.com");
+        given(this.clinicService.findOwnerById(1)).willReturn(ownerMapper.toOwner(owners.get(0)));
+        given(this.clinicService.findOwnerById(2)).willReturn(ownerMapper.toOwner(owners.get(1)));
+        given(this.clinicService.findAllOwners()).willReturn(ownerMapper.toOwners(owners));
+
+        this.mockMvc.perform(get("/api/owners/1").accept(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.email").value("george@example.com"));
+        this.mockMvc.perform(get("/api/owners/2").accept(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.email").doesNotExist());
+        this.mockMvc.perform(get("/api/owners").accept(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].email").value("george@example.com"))
+            .andExpect(jsonPath("$[1].email").doesNotExist());
+    }
+
     @Test
     @WithMockUser(roles = "OWNER_ADMIN")
     void testUpdateOwnerSuccess() throws Exception {

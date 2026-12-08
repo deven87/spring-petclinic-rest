@@ -42,4 +42,56 @@ class ValidatorTests {
         assertThat(violation.getMessage()).isEqualTo("must not be empty");
     }
 
+    @Test
+    void shouldNotValidateOwnerWithInvalidEmail() {
+        LocaleContextHolder.setLocale(Locale.ENGLISH);
+        Owner owner = validOwner();
+        owner.setEmail("not-an-email");
+
+        Set<ConstraintViolation<Owner>> violations = createValidator().validate(owner);
+
+        assertThat(violations).hasSize(1);
+        ConstraintViolation<Owner> violation = violations.iterator().next();
+        assertThat(violation.getPropertyPath().toString()).isEqualTo("email");
+        assertThat(violation.getMessage()).isEqualTo("Email must be a valid email address");
+    }
+
+    @Test
+    void shouldNotValidateOwnerWithEmailLongerThan254() {
+        Owner owner = validOwner();
+        owner.setEmail("a".repeat(250) + "@b.co");
+
+        assertThat(createValidator().validate(owner)).isNotEmpty();
+    }
+
+    @Test
+    void shouldValidateOwnerWithEmailOfExactly254Characters() {
+        String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "b".repeat(63) + "." + "b".repeat(61);
+        assertThat(email).hasSize(254);
+        Owner owner = validOwner();
+        owner.setEmail(email);
+
+        assertThat(createValidator().validate(owner)).isEmpty();
+    }
+
+    @Test
+    void shouldValidateOwnerWithValidOrNullEmail() {
+        Owner owner = validOwner();
+        owner.setEmail("john@example.com");
+        assertThat(createValidator().validate(owner)).isEmpty();
+
+        owner.setEmail(null);
+        assertThat(createValidator().validate(owner)).isEmpty();
+    }
+
+    private Owner validOwner() {
+        Owner owner = new Owner();
+        owner.setFirstName("John");
+        owner.setLastName("Smith");
+        owner.setAddress("1 Main St");
+        owner.setCity("Madison");
+        owner.setTelephone("6085551023");
+        return owner;
+    }
+
 }

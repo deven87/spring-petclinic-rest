@@ -180,6 +180,21 @@ docker-compose --profile mysql up
 docker-compose --profile postgres up
 ```
 
+### **Database migration: Owner email (release blocker)**
+The `owners` table gained a nullable `email VARCHAR(254)` column. `schema.sql` uses `CREATE TABLE IF NOT EXISTS`, so existing persistent databases do not get the column automatically, and the new build fails with "unknown column email" on every owner query.
+
+**Rule: run the ALTER BEFORE deploying the new build** on persistent MySQL, PostgreSQL and file-based H2/HSQLDB. In-memory H2/HSQLDB need nothing (recreated from `schema.sql` on start).
+
+- MySQL: `ALTER TABLE owners ADD COLUMN email VARCHAR(254) NULL;`
+- PostgreSQL: `ALTER TABLE owners ADD COLUMN IF NOT EXISTS email VARCHAR(254);`
+- File-based H2/HSQLDB: `ALTER TABLE owners ADD COLUMN email VARCHAR(254);`
+- Rollback: `ALTER TABLE owners DROP COLUMN email;` (old code ignores the column, so rolling back the app alone and leaving the column is safe).
+
+PII caution: email is personal data and can appear in DEBUG logs via binding errors. Do not raise that logger to INFO or log owner emails elsewhere.
+
+Release-blocker checklist line (reuse in `pr-description.md`):
+- [ ] `ALTER TABLE owners ADD COLUMN email VARCHAR(254)` applied to every persistent MySQL/PostgreSQL/file-based H2/HSQLDB database BEFORE deploying this build.
+
 ### **Further Documentation**
 - [HSQLDB](http://hsqldb.org/doc/2.0/guide/index.html)
 - [MySQL](https://github.com/spring-projects/spring-petclinic/blob/main/src/main/resources/db/mysql/petclinic_db_setup_mysql.txt)
