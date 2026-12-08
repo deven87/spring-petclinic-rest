@@ -111,6 +111,58 @@ abstract class AbstractClinicServiceTests {
         assertThat(owner.getLastName()).isEqualTo(newLastName);
     }
 
+    private Owner newOwnerWithEmail(String lastName, String email) {
+        Owner owner = new Owner();
+        owner.setFirstName("Emma");
+        owner.setLastName(lastName);
+        owner.setAddress("1 Main St");
+        owner.setCity("Madison");
+        owner.setTelephone("6085551023");
+        owner.setEmail(email);
+        return owner;
+    }
+
+    @Test
+    void shouldPersistAndReturnOwnerEmailOnAllReadPaths() {
+        Owner owner = newOwnerWithEmail("Emailtest", "emma@example.com");
+        this.clinicService.saveOwner(owner);
+        int id = owner.getId();
+
+        assertThat(this.clinicService.findOwnerById(id).getEmail()).isEqualTo("emma@example.com");
+
+        Collection<Owner> byLastName = this.clinicService.findOwnerByLastName("Emailtest");
+        assertThat(byLastName).extracting(Owner::getEmail).containsExactly("emma@example.com");
+
+        Page<Owner> paged = this.clinicService.findOwners("Emailtest", PageRequest.of(0, 10, Sort.by("id")));
+        assertThat(paged.getContent()).extracting(Owner::getEmail).containsExactly("emma@example.com");
+
+        assertThat(this.clinicService.findAllOwners())
+            .filteredOn(o -> o.getId() == id).extracting(Owner::getEmail).containsExactly("emma@example.com");
+    }
+
+    @Test
+    void shouldUpdateOwnerEmailAndKeepNullWhenUnset() {
+        Owner owner = newOwnerWithEmail("Emailupdate", null);
+        this.clinicService.saveOwner(owner);
+        int id = owner.getId();
+        assertThat(this.clinicService.findOwnerById(id).getEmail()).isNull();
+
+        Owner loaded = this.clinicService.findOwnerById(id);
+        loaded.setEmail("changed@example.com");
+        this.clinicService.saveOwner(loaded);
+        assertThat(this.clinicService.findOwnerById(id).getEmail()).isEqualTo("changed@example.com");
+
+        loaded = this.clinicService.findOwnerById(id);
+        loaded.setEmail(null);
+        this.clinicService.saveOwner(loaded);
+        assertThat(this.clinicService.findOwnerById(id).getEmail()).isNull();
+    }
+
+    @Test
+    void shouldReturnNullEmailForSeededOwners() {
+        assertThat(this.clinicService.findOwnerById(1).getEmail()).isNull();
+    }
+
     @Test
     void shouldFindPetWithCorrectId() {
         Pet pet7 = this.clinicService.findPetById(7);
