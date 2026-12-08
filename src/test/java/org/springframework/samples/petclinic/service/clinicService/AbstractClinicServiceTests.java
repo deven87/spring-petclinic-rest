@@ -18,6 +18,7 @@ package org.springframework.samples.petclinic.service.clinicService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.samples.petclinic.model.*;
@@ -58,6 +59,9 @@ abstract class AbstractClinicServiceTests {
 
     @Autowired
     protected ClinicService clinicService;
+
+    @Autowired
+    protected JdbcTemplate jdbcTemplate;
 
     @Test
     void shouldFindOwnersByLastName() {
@@ -122,11 +126,18 @@ abstract class AbstractClinicServiceTests {
         return owner;
     }
 
+    /** Reads the email straight from the DB, bypassing any persistence-context cache. */
+    private String emailInDb(int id) {
+        return jdbcTemplate.queryForObject("SELECT email FROM owners WHERE id = ?", String.class, id);
+    }
+
     @Test
     void shouldPersistAndReturnOwnerEmailOnAllReadPaths() {
         Owner owner = newOwnerWithEmail("Emailtest", "emma@example.com");
         this.clinicService.saveOwner(owner);
         int id = owner.getId();
+        assertThat(emailInDb(id)).isEqualTo("emma@example.com");
+        clearCache();
 
         assertThat(this.clinicService.findOwnerById(id).getEmail()).isEqualTo("emma@example.com");
 
@@ -145,16 +156,22 @@ abstract class AbstractClinicServiceTests {
         Owner owner = newOwnerWithEmail("Emailupdate", null);
         this.clinicService.saveOwner(owner);
         int id = owner.getId();
+        assertThat(emailInDb(id)).isNull();
+        clearCache();
         assertThat(this.clinicService.findOwnerById(id).getEmail()).isNull();
 
         Owner loaded = this.clinicService.findOwnerById(id);
         loaded.setEmail("changed@example.com");
         this.clinicService.saveOwner(loaded);
+        assertThat(emailInDb(id)).isEqualTo("changed@example.com");
+        clearCache();
         assertThat(this.clinicService.findOwnerById(id).getEmail()).isEqualTo("changed@example.com");
 
         loaded = this.clinicService.findOwnerById(id);
         loaded.setEmail(null);
         this.clinicService.saveOwner(loaded);
+        assertThat(emailInDb(id)).isNull();
+        clearCache();
         assertThat(this.clinicService.findOwnerById(id).getEmail()).isNull();
     }
 
