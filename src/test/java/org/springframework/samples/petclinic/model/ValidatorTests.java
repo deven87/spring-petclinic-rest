@@ -65,6 +65,16 @@ class ValidatorTests {
     }
 
     @Test
+    void shouldValidateOwnerWithEmailOfExactly254Characters() {
+        String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "b".repeat(63) + "." + "b".repeat(61);
+        assertThat(email).hasSize(254);
+        Owner owner = validOwner();
+        owner.setEmail(email);
+
+        assertThat(createValidator().validate(owner)).isEmpty();
+    }
+
+    @Test
     void shouldValidateOwnerWithValidOrNullEmail() {
         Owner owner = validOwner();
         owner.setEmail("john@example.com");

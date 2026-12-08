@@ -335,6 +335,30 @@ class OwnerRestControllerV1Tests {
 
     @Test
     @WithMockUser(roles = "OWNER_ADMIN")
+    void testCreateOwnerWith254CharEmail() throws Exception {
+        String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "b".repeat(63) + "." + "b".repeat(61);
+        org.assertj.core.api.Assertions.assertThat(email).hasSize(254);
+        this.mockMvc.perform(post("/api/owners")
+                .content(ownerJson(emailField(email))).accept(MediaType.APPLICATION_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.email").value(email));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testUpdateOwnerWithEmptyOrTooLongEmail() throws Exception {
+        given(this.clinicService.findOwnerById(1)).willReturn(ownerMapper.toOwner(owners.get(0)));
+        for (String bad : new String[] {"", "a".repeat(250) + "@b.com", "a".repeat(255)}) {
+            this.mockMvc.perform(put("/api/owners/1")
+                    .content(ownerJson(emailField(bad))).accept(MediaType.APPLICATION_JSON_VALUE)
+                    .contentType(MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER_ADMIN")
     void testUpdateOwnerWithInvalidEmail() throws Exception {
         given(this.clinicService.findOwnerById(1)).willReturn(ownerMapper.toOwner(owners.get(0)));
         this.mockMvc.perform(put("/api/owners/1")
