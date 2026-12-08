@@ -41,7 +41,8 @@ CREATE TABLE owners (
   last_name  VARCHAR_IGNORECASE(30),
   address    VARCHAR(255),
   city       VARCHAR(80),
-  telephone  VARCHAR(20)
+  telephone  VARCHAR(20),
+  email      VARCHAR(254)
 );
 CREATE INDEX owners_last_name ON owners (last_name);
 

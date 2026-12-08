@@ -2031,6 +2031,15 @@ components:
           maxLength: 20
           pattern: '^[0-9]*$'
           example: '6085551023'
+        email:
+          title: Email
+          description: The optional email address of the pet owner.
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 254
+          x-field-extra-annotation: '@jakarta.validation.constraints.Email(message = "Email must be a valid email address")'
+          example: george.franklin@example.com
       required:
         - firstName
         - lastName
